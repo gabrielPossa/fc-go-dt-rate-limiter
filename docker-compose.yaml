@@ -1,0 +1,42 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: ${PORT:-8080}
+      REDIS_ADDRESS: ${REDIS_ADDRESS:-redis:6379}
+      REDIS_PASS: ${REDIS_PASS:-}
+      RL_MAX_REQUESTS: ${RL_MAX_REQUESTS:-10}
+      RL_MAX_REQUESTS_TOKEN: ${RL_MAX_REQUESTS_TOKEN:-100}
+      RL_REQUEST_WINDOW: ${RL_REQUEST_WINDOW:-1s}
+      RL_BLOCK_DURATION: ${RL_BLOCK_DURATION:-5m}
+      API_KEY_HEADER: ${API_KEY_HEADER:-API_KEY}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+      DEBUG: ${DEBUG:-false}
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    # Redis >= 7 é obrigatório: o Increment usa EXPIRE ... NX (novidade do 7.0).
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  # Roda a suíte de testes sem precisar de Go instalado:
+  #   docker compose run --rm test
+  test:
+    profiles: ["test"]
+    image: golang:1.26-alpine
+    working_dir: /src
+    volumes:
+      - .:/src
+      - gomodcache:/go/pkg/mod
+    command: ["go", "test", "-v", "./..."]
+
+volumes:
+  gomodcache:
